@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>فرص الطاقة في مصر</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f2f6f9;--ink:#12263a;--teal:#0e6e78;--sun:#f2b705;--line:#d3dde5;--card:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;line-height:1.7}
+main{max-width:640px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:1.8rem;margin:0 0 6px;line-height:1.3}
+.sub{margin:0 0 24px;color:#4a5f72}
+label{display:block;font-weight:600;margin:16px 0 6px}
+select,textarea{width:100%;font:inherit;padding:11px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+textarea{min-height:90px;resize:vertical}
+button{margin-top:20px;width:100%;font:inherit;font-weight:700;padding:13px;border:0;border-radius:8px;background:var(--sun);color:var(--ink);cursor:pointer}
+button:disabled{opacity:.6}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+#msg{margin:20px 0;color:#4a5f72}
+.job{background:var(--card);border-radius:10px;border-inline-start:5px solid var(--teal);padding:14px 16px;margin:12px 0}
+.job h3{margin:0;font-size:1.05rem}
+.meta{color:#4a5f72;font-size:.92rem}
+.match{display:inline-block;margin-top:6px;font-size:.85rem;font-weight:600;color:var(--teal)}
+.job a{display:inline-block;margin-top:8px;color:var(--teal);font-weight:600}
+</style>
+</head>
+<body>
+<main>
+<h1>فرص الطاقة والكهرباء في مصر</h1>
+<p class="sub">اختاري المجال واكتبي مهاراتك، وهنرتبلك الفرص من الأنسب.</p>
+
+<label for="field">المجال</label>
+<select id="field">
+  <option value="solar energy">الطاقة الشمسية</option>
+  <option value="electrical power distribution">توزيع الكهرباء</option>
+  <option value="renewable energy wind">الطاقة المتجددة والرياح</option>
+  <option value="nuclear power">الطاقة النووية</option>
+  <option value="electrical design">التصميم الكهربائي</option>
+</select>
+
+<label for="level">النوع</label>
+<select id="level">
+  <option value="internship">تدريب</option>
+  <option value="fresh graduate">حديث التخرج</option>
+  <option value="junior engineer">مهندس جونيور</option>
+</select>
+
+<label for="skills">مهاراتك (بالإنجليزي، افصلي بينها بفاصلة)</label>
+<textarea id="skills">AutoCAD, PVSyst, HOMER, DIALux, MATLAB, solar PV, single line diagram</textarea>
+
+<button id="go">دوّري لي</button>
+<div id="msg"></div>
+<div id="out"></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+$("go").onclick = async () => {
+  const btn = $("go"), msg = $("msg"), out = $("out");
+  btn.disabled = true; out.innerHTML = ""; msg.textContent = "بندوّر...";
+  const query = `${$("field").value} ${$("level").value} in Egypt`;
+  const skills = $("skills").value.split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
+  try {
+    const r = await fetch("/api/jobs?" + new URLSearchParams({ query }));
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error);
+    const jobs = data.jobs.map(j => {
+      const text = ((j.job_title || "") + " " + (j.job_description || "")).toLowerCase();
+      const hits = skills.filter(s => text.includes(s));
+      return { j, hits, score: skills.length ? hits.length / skills.length : 0 };
+    }).sort((a, b) => b.score - a.score).slice(0, 10);
+    if (!jobs.length) { msg.textContent = "مفيش نتايج. جربي مجال أو نوع تاني."; return; }
+    msg.textContent = `لقينا ${jobs.length} فرص، مرتبة من الأنسب:`;
+    out.innerHTML = jobs.map(({ j, hits, score }) => `
+      <div class="job">
+        <h3></h3>
+        <div class="meta"></div>
+        <span class="match">تطابق ${Math.round(score * 100)}%${hits.length ? " (" + hits.join("، ") + ")" : ""}</span><br>
+        <a target="_blank" rel="noopener">فتح الإعلان</a>
+      </div>`).join("");
+    // نكتب النصوص بالـtextContent عشان الأمان
+    out.querySelectorAll(".job").forEach((el, i) => {
+      const { j } = jobs[i];
+      el.querySelector("h3").textContent = j.job_title || "";
+      el.querySelector(".meta").textContent = [j.employer_name, j.job_city, j.job_country].filter(Boolean).join(" · ");
+      el.querySelector("a").href = j.job_apply_link || "#";
+    });
+  } catch (e) {
+    msg.textContent = "حصلت مشكلة: " + e.message;
+  } finally { btn.disabled = false; }
+};
+</script>
+</body>
+</html>
